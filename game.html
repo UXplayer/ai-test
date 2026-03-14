@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>开始游戏 - 动物数独乐园</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="game-page">
+    <main class="game-shell">
+      <section class="game-topbar">
+        <a class="nav-icon-btn" href="./index.html" aria-label="返回首页">‹</a>
+
+        <div class="game-heading compact-heading">
+          <p class="eyebrow" id="page-eyebrow">Kid Sudoku</p>
+          <h1 id="page-title">动物数独乐园</h1>
+          <div class="game-meta">
+            <span class="meta-pill" id="current-size-label">3x3</span>
+            <span class="meta-pill" id="current-theme-label">动物主题</span>
+          </div>
+        </div>
+
+        <button id="settings-open-btn" class="nav-icon-btn settings-trigger" type="button" aria-label="打开设置">☰</button>
+      </section>
+
+      <section class="game-stage">
+        <div class="canvas-wrap focus-stage">
+          <canvas id="game-canvas" width="900" height="680" aria-label="动物数独游戏画布"></canvas>
+        </div>
+
+        <div class="legend compact-legend">
+          <div class="legend-pill"><span>点击格子</span> 选位置</div>
+          <div class="legend-pill"><span>点击图标</span> 填答案</div>
+          <div class="legend-pill"><span>按 F</span> 全屏玩</div>
+        </div>
+      </section>
+    </main>
+
+    <div id="settings-modal" class="settings-modal" aria-hidden="true">
+      <div class="settings-backdrop" data-close-settings="true"></div>
+      <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="settings-header">
+          <div>
+            <p class="eyebrow">Game Settings</p>
+            <h2 id="settings-title">游戏设置</h2>
+            <p class="subtitle">把切换和辅助操作集中在这里，游戏区保持清爽。</p>
+          </div>
+          <button id="settings-close-btn" class="icon-btn" type="button" aria-label="关闭设置">×</button>
+        </div>
+
+        <div class="settings-section">
+          <p class="setup-label">选择难度</p>
+          <div class="difficulty-group" aria-label="选择难度">
+            <button class="mode-btn active" data-size="3" type="button">3x3</button>
+            <button class="mode-btn" data-size="4" type="button">4x4</button>
+            <button class="mode-btn" data-size="5" type="button">5x5</button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <p class="setup-label">选择主题</p>
+          <div class="theme-group" aria-label="选择主题">
+            <button class="theme-btn active" data-theme="animals" type="button">动物主题</button>
+            <button class="theme-btn" data-theme="cars" type="button">汽车主题</button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <p class="setup-label">辅助操作</p>
+          <div class="action-group">
+            <button id="new-game-btn" class="action-btn primary" type="button">新题目</button>
+            <button id="hint-btn" class="action-btn" type="button">提示一下</button>
+            <button id="erase-btn" class="action-btn" type="button">清空格子</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

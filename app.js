@@ -1,5 +1,5 @@
 const canvas = document.getElementById("game-canvas");
-const ctx = canvas.getContext("2d");
+const ctx = canvas?.getContext("2d");
 const UI_FONT = "'Baloo 2', cursive";
 const EMOJI_FONT = "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
 
@@ -97,8 +97,50 @@ const state = {
   },
 };
 
+function pageParams() {
+  const params = new URLSearchParams(window.location.search);
+  const size = params.get("size");
+  const theme = params.get("theme");
+  return {
+    size: DIFFICULTY_CONFIG[size] ? Number(size) : null,
+    theme: THEMES[theme] ? theme : null,
+  };
+}
+
 function currentTheme() {
   return THEMES[state.theme];
+}
+
+function syncPageCopy() {
+  const title = document.getElementById("page-title");
+  const eyebrow = document.getElementById("page-eyebrow");
+  const currentSize = document.getElementById("current-size-label");
+  const currentThemeLabel = document.getElementById("current-theme-label");
+  if (!title || !eyebrow) return;
+  title.textContent = currentTheme().title;
+  eyebrow.textContent = currentTheme().eyebrow;
+  if (currentSize) {
+    currentSize.textContent = `${state.gridSize}x${state.gridSize}`;
+  }
+  if (currentThemeLabel) {
+    currentThemeLabel.textContent = currentTheme().label;
+  }
+  document.title = `${currentTheme().title} - 专注游戏`;
+}
+
+function syncUrlState() {
+  const params = new URLSearchParams(window.location.search);
+  params.set("size", String(state.gridSize));
+  params.set("theme", state.theme);
+  window.history.replaceState({}, "", `${window.location.pathname}?${params.toString()}`);
+}
+
+function setSettingsOpen(open) {
+  const modal = document.getElementById("settings-modal");
+  if (!modal) return;
+  modal.classList.toggle("open", open);
+  modal.setAttribute("aria-hidden", open ? "false" : "true");
+  document.body.classList.toggle("modal-open", open);
 }
 
 function shuffle(array) {
@@ -224,6 +266,8 @@ function setDifficulty(size) {
   state.invalidCells.clear();
   state.lastHint = null;
   syncDifficultyButtons();
+  syncPageCopy();
+  syncUrlState();
   render();
 }
 
@@ -245,6 +289,8 @@ function setTheme(theme) {
   state.selectedAnimalIndex = null;
   state.status = currentTheme().welcomeText(state.gridSize, DIFFICULTY_CONFIG[state.gridSize].badge);
   syncThemeButtons();
+  syncPageCopy();
+  syncUrlState();
   render();
 }
 
@@ -421,10 +467,11 @@ function giveHint() {
 }
 
 function resizeCanvas() {
+  if (!canvas) return;
   const parentWidth = canvas.parentElement?.clientWidth || 900;
   const compact = parentWidth < 720;
   const designWidth = compact ? 420 : 900;
-  const designHeight = compact ? 980 : 680;
+  const designHeight = compact ? 820 : 680;
   const cssWidth = Math.min(parentWidth, compact ? 420 : 900);
   const cssHeight = (cssWidth * designHeight) / designWidth;
   const dpr = window.devicePixelRatio || 1;
@@ -505,68 +552,17 @@ function renderBackground() {
   });
 }
 
-function render() {
-  resizeCanvas();
-  renderBackground();
-
-  const { width, height, compact } = state.layout;
-  const shell = compact
-    ? { x: 12, y: 12, width: width - 24, height: height - 24, radius: 24 }
-    : { x: 36, y: 28, width: 828, height: 624, radius: 30 };
-
-  drawRoundedRect(
-    shell.x,
-    shell.y,
-    shell.width,
-    shell.height,
-    shell.radius,
-    "rgba(255,255,255,0.78)",
-    "rgba(255,255,255,0.96)"
-  );
-
-  ctx.fillStyle = "#5b426a";
-  ctx.font = compact ? `700 28px ${UI_FONT}` : `700 36px ${UI_FONT}`;
-  ctx.fillText(currentTheme().title, compact ? 28 : 70, compact ? 58 : 82);
-
-  ctx.font = compact ? `600 16px ${UI_FONT}` : `600 20px ${UI_FONT}`;
-  ctx.fillStyle = "#8e7194";
-  const ruleText = currentTheme().rule;
-  if (compact) {
-    ctx.fillText(ruleText, 28, 84);
-  } else {
-    ctx.fillText(ruleText, 70, 112);
-  }
-
-  const badge = `${state.gridSize}x${state.gridSize} ${DIFFICULTY_CONFIG[state.gridSize].badge}`;
-  const badgeRect = compact
-    ? { x: width - 128, y: 26, width: 98, height: 34, radius: 17 }
-    : { x: 662, y: 52, width: 150, height: 42, radius: 20 };
-  drawRoundedRect(
-    badgeRect.x,
-    badgeRect.y,
-    badgeRect.width,
-    badgeRect.height,
-    badgeRect.radius,
-    "rgba(255,196,128,0.92)",
-    null
-  );
-  ctx.fillStyle = "#7a4a37";
-  ctx.font = compact ? `700 15px ${UI_FONT}` : `700 20px ${UI_FONT}`;
-  ctx.fillText(badge, compact ? width - 113 : 682, compact ? 48 : 79);
-
-  const boardSize = compact ? 300 : 380;
-  const boardX = compact ? (width - boardSize) / 2 : 96;
-  const boardY = compact ? 126 : 170;
+function renderBoard(boardX, boardY, boardSize, compact) {
   const cellSize = boardSize / state.gridSize;
-
   state.cellRects = [];
+
   drawRoundedRect(
-    boardX - 16,
-    boardY - 16,
-    boardSize + 32,
-    boardSize + 32,
-    compact ? 22 : 28,
-    "rgba(255,255,255,0.7)",
+    boardX - (compact ? 8 : 16),
+    boardY - (compact ? 8 : 16),
+    boardSize + (compact ? 16 : 32),
+    boardSize + (compact ? 16 : 32),
+    compact ? 18 : 28,
+    compact ? "rgba(255,255,255,0.58)" : "rgba(255,255,255,0.7)",
     null
   );
 
@@ -586,33 +582,32 @@ function render() {
       if (isInvalid) fill = "#ffd6df";
       if (isHint) fill = "#dbffe5";
 
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = compact ? 1.2 : 1.5;
       drawRoundedRect(
-        x + 5,
-        y + 5,
-        cellSize - 10,
-        cellSize - 10,
-        compact ? 14 : 18,
+        x + (compact ? 3 : 5),
+        y + (compact ? 3 : 5),
+        cellSize - (compact ? 6 : 10),
+        cellSize - (compact ? 6 : 10),
+        compact ? 12 : 18,
         fill,
         "rgba(120,95,145,0.12)"
       );
 
       if (cell.value !== null) {
-        ctx.font = `${Math.floor(cellSize * 0.46)}px ${EMOJI_FONT}`;
+        ctx.font = `${Math.floor(cellSize * (compact ? 0.5 : 0.46))}px ${EMOJI_FONT}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(state.symbols[cell.value], x + cellSize / 2, y + cellSize / 2 + 6);
+        ctx.fillText(state.symbols[cell.value], x + cellSize / 2, y + cellSize / 2 + (compact ? 4 : 6));
       }
 
       if (isSelected) {
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = "#6ec5ff";
+        ctx.lineWidth = compact ? 3 : 4;
         drawRoundedRect(
-          x + 5,
-          y + 5,
-          cellSize - 10,
-          cellSize - 10,
-          compact ? 14 : 18,
+          x + (compact ? 3 : 5),
+          y + (compact ? 3 : 5),
+          cellSize - (compact ? 6 : 10),
+          cellSize - (compact ? 6 : 10),
+          compact ? 12 : 18,
           null,
           "#6ec5ff"
         );
@@ -622,7 +617,7 @@ function render() {
     }
   }
 
-  ctx.lineWidth = 2;
+  ctx.lineWidth = compact ? 1.5 : 2;
   ctx.strokeStyle = "rgba(91,66,106,0.16)";
   for (let i = 0; i <= state.gridSize; i += 1) {
     const offset = boardY + i * cellSize;
@@ -638,36 +633,52 @@ function render() {
     ctx.stroke();
   }
 
-  const panelX = compact ? 24 : 540;
-  const panelY = compact ? boardY + boardSize + 34 : 166;
-  const panelWidth = compact ? width - 48 : 260;
-  const panelHeight = compact ? 360 : 384;
-  drawRoundedRect(panelX, panelY, panelWidth, panelHeight, compact ? 24 : 28, "rgba(255,255,255,0.68)", null);
+  state.uiRects.board = { x: boardX, y: boardY, width: boardSize, height: boardSize };
+  return cellSize;
+}
+
+function renderPalette(panelX, panelY, panelWidth, panelHeight, compact) {
+  drawRoundedRect(
+    panelX,
+    panelY,
+    panelWidth,
+    panelHeight,
+    compact ? 18 : 28,
+    compact ? "rgba(255,255,255,0.54)" : "rgba(255,255,255,0.68)",
+    null
+  );
 
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#5b426a";
-  ctx.font = compact ? `700 24px ${UI_FONT}` : `700 28px ${UI_FONT}`;
-  ctx.fillText(currentTheme().trayTitle, panelX + 26, panelY + 42);
-  ctx.font = compact ? `600 16px ${UI_FONT}` : `600 18px ${UI_FONT}`;
+  ctx.font = compact ? `700 18px ${UI_FONT}` : `700 28px ${UI_FONT}`;
+  ctx.fillText(currentTheme().trayTitle, panelX + (compact ? 16 : 26), panelY + (compact ? 28 : 42));
+  ctx.font = compact ? `600 13px ${UI_FONT}` : `600 18px ${UI_FONT}`;
   ctx.fillStyle = "#8e7194";
   const paletteHint = state.selectedCell
     ? currentTheme().filteredText
     : currentTheme().selectFirstText;
-  ctx.fillText(paletteHint, panelX + 26, panelY + 72);
+  drawWrappedText(
+    paletteHint,
+    panelX + (compact ? 16 : 26),
+    panelY + (compact ? 48 : 72),
+    panelWidth - (compact ? 32 : 52),
+    compact ? 14 : 18
+  );
 
   state.paletteRects = [];
   const paletteOptions = getPaletteOptions();
   const paletteColumns = compact ? 4 : 2;
-  const paletteGap = compact ? 10 : 14;
-  const paletteStartY = panelY + 102;
+  const paletteGap = compact ? 8 : 14;
+  const paletteStartY = panelY + (compact ? 70 : 102);
   const paletteSize = compact
-    ? Math.floor((panelWidth - 40 - paletteGap * (paletteColumns - 1)) / paletteColumns)
+    ? Math.floor((panelWidth - 32 - paletteGap * (paletteColumns - 1)) / paletteColumns)
     : 86;
+
   paletteOptions.forEach((item, itemIndex) => {
     const col = itemIndex % paletteColumns;
     const row = Math.floor(itemIndex / paletteColumns);
-    const itemX = panelX + 20 + col * (paletteSize + paletteGap);
+    const itemX = panelX + (compact ? 16 : 20) + col * (paletteSize + paletteGap);
     const itemY = paletteStartY + row * (paletteSize + paletteGap);
     const isActive = item.active;
     const enabled = item.enabled;
@@ -676,7 +687,7 @@ function render() {
       itemY,
       paletteSize,
       paletteSize,
-      compact ? 18 : 22,
+      compact ? 16 : 22,
       !enabled
         ? "rgba(240,236,242,0.65)"
         : isActive
@@ -687,15 +698,13 @@ function render() {
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    if (item.type === "animal") {
-      ctx.font = `${compact ? 34 : 48}px ${EMOJI_FONT}`;
-      ctx.fillStyle = enabled ? "#5b426a" : "rgba(91,66,106,0.35)";
-      ctx.fillText(item.animal, itemX + paletteSize / 2, itemY + paletteSize / 2 + 3);
-    } else {
-      ctx.font = `${compact ? 30 : 42}px ${EMOJI_FONT}`;
-      ctx.fillStyle = enabled ? "#5b426a" : "rgba(91,66,106,0.35)";
-      ctx.fillText(item.label, itemX + paletteSize / 2, itemY + paletteSize / 2 + 2);
-    }
+    ctx.font = `${compact ? (item.type === "animal" ? 28 : 25) : item.type === "animal" ? 48 : 42}px ${EMOJI_FONT}`;
+    ctx.fillStyle = enabled ? "#5b426a" : "rgba(91,66,106,0.35)";
+    ctx.fillText(
+      item.type === "animal" ? item.animal : item.label,
+      itemX + paletteSize / 2,
+      itemY + paletteSize / 2 + (compact ? 2 : item.type === "animal" ? 3 : 2)
+    );
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
 
@@ -710,32 +719,112 @@ function render() {
 
   const paletteRows = Math.ceil(paletteOptions.length / paletteColumns);
   const paletteBottom = paletteStartY + paletteRows * paletteSize + (paletteRows - 1) * paletteGap;
-  const statusHeight = compact ? 62 : 72;
-  const statusY = compact ? panelY + panelHeight - 102 : Math.max(panelY + 290, paletteBottom + 18);
-  drawRoundedRect(panelX + 20, statusY, panelWidth - 40, statusHeight, 20, "rgba(255,226,160,0.72)", null);
-  ctx.font = compact ? `700 17px ${UI_FONT}` : `700 19px ${UI_FONT}`;
+  const statusHeight = compact ? 56 : 72;
+  const statusY = compact ? panelY + panelHeight - 86 : Math.max(panelY + 290, paletteBottom + 18);
+  drawRoundedRect(
+    panelX + (compact ? 16 : 20),
+    statusY,
+    panelWidth - (compact ? 32 : 40),
+    statusHeight,
+    compact ? 16 : 20,
+    "rgba(255,226,160,0.72)",
+    null
+  );
+  ctx.font = compact ? `700 15px ${UI_FONT}` : `700 19px ${UI_FONT}`;
   ctx.fillStyle = "#7a4a37";
-  drawWrappedText(state.status, panelX + 30, statusY + 20, panelWidth - 60, 16);
+  drawWrappedText(
+    state.status,
+    panelX + (compact ? 24 : 30),
+    statusY + (compact ? 18 : 20),
+    panelWidth - (compact ? 48 : 60),
+    compact ? 15 : 16
+  );
 
   const progress = state.puzzle.flat().filter((cell) => cell.value !== null).length;
   const total = state.gridSize * state.gridSize;
-  const progressY = compact ? panelY + panelHeight - 30 : Math.min(panelY + panelHeight - 30, statusY + statusHeight + 14);
-  drawRoundedRect(panelX + 20, progressY, panelWidth - 40, 22, 11, "rgba(255,255,255,0.8)", null);
+  const progressY = compact ? panelY + panelHeight - 20 : Math.min(panelY + panelHeight - 30, statusY + statusHeight + 14);
   drawRoundedRect(
-    panelX + 20,
+    panelX + (compact ? 16 : 20),
     progressY,
-    ((panelWidth - 40) * progress) / total,
-    22,
-    11,
+    panelWidth - (compact ? 32 : 40),
+    compact ? 18 : 22,
+    compact ? 9 : 11,
+    "rgba(255,255,255,0.8)",
+    null
+  );
+  drawRoundedRect(
+    panelX + (compact ? 16 : 20),
+    progressY,
+    ((panelWidth - (compact ? 32 : 40)) * progress) / total,
+    compact ? 18 : 22,
+    compact ? 9 : 11,
     "rgba(126,217,183,0.92)",
     null
   );
 
-  ctx.font = `700 18px ${UI_FONT}`;
+  ctx.font = compact ? `700 15px ${UI_FONT}` : `700 18px ${UI_FONT}`;
   ctx.fillStyle = "#5b426a";
-  ctx.fillText(`进度 ${progress}/${total}`, panelX + panelWidth / 2 - 28, progressY + 19);
+  ctx.fillText(`进度 ${progress}/${total}`, panelX + panelWidth / 2 - (compact ? 24 : 28), progressY + (compact ? 15 : 19));
+}
 
-  state.uiRects.board = { x: boardX, y: boardY, width: boardSize, height: boardSize };
+function render() {
+  resizeCanvas();
+  renderBackground();
+
+  const { width, height, compact } = state.layout;
+  if (compact) {
+    const boardSize = Math.min(width - 28, 356);
+    const boardX = (width - boardSize) / 2;
+    const boardY = 16;
+    const panelX = 14;
+    const panelY = boardY + boardSize + 18;
+    const panelWidth = width - 28;
+    const panelHeight = height - panelY - 14;
+
+    renderBoard(boardX, boardY, boardSize, true);
+    renderPalette(panelX, panelY, panelWidth, panelHeight, true);
+    return;
+  }
+
+  const shell = { x: 36, y: 28, width: 828, height: 624, radius: 30 };
+  drawRoundedRect(
+    shell.x,
+    shell.y,
+    shell.width,
+    shell.height,
+    shell.radius,
+    "rgba(255,255,255,0.78)",
+    "rgba(255,255,255,0.96)"
+  );
+
+  ctx.fillStyle = "#5b426a";
+  ctx.font = `700 36px ${UI_FONT}`;
+  ctx.fillText(currentTheme().title, 70, 82);
+
+  ctx.font = `600 20px ${UI_FONT}`;
+  ctx.fillStyle = "#8e7194";
+  ctx.fillText(currentTheme().rule, 70, 112);
+
+  const badge = `${state.gridSize}x${state.gridSize} ${DIFFICULTY_CONFIG[state.gridSize].badge}`;
+  const badgeRect = { x: 662, y: 52, width: 150, height: 42, radius: 20 };
+  drawRoundedRect(
+    badgeRect.x,
+    badgeRect.y,
+    badgeRect.width,
+    badgeRect.height,
+    badgeRect.radius,
+    "rgba(255,196,128,0.92)",
+    null
+  );
+  ctx.fillStyle = "#7a4a37";
+  ctx.font = `700 20px ${UI_FONT}`;
+  ctx.fillText(badge, 682, 79);
+
+  const boardSize = 380;
+  const boardX = 96;
+  const boardY = 170;
+  renderBoard(boardX, boardY, boardSize, false);
+  renderPalette(540, 166, 260, 384, false);
 }
 
 function pointInRect(x, y, rect) {
@@ -752,37 +841,39 @@ function getCanvasPoint(event) {
   };
 }
 
-canvas.addEventListener("click", (event) => {
-  const { x, y } = getCanvasPoint(event);
+if (canvas) {
+  canvas.addEventListener("click", (event) => {
+    const { x, y } = getCanvasPoint(event);
 
-  for (const item of state.paletteRects) {
-    if (pointInRect(x, y, item)) {
-      if (!item.item.enabled) {
-        state.status = state.selectedCell ? currentTheme().impossibleText : currentTheme().selectFirstText;
+    for (const item of state.paletteRects) {
+      if (pointInRect(x, y, item)) {
+        if (!item.item.enabled) {
+          state.status = state.selectedCell ? currentTheme().impossibleText : currentTheme().selectFirstText;
+          render();
+          return;
+        }
+        if (item.item.type === "clear") {
+          eraseSelectedCell();
+          return;
+        }
+        state.selectedAnimalIndex = item.item.index;
+        state.status = currentTheme().selectedText(state.symbols[item.item.index]);
+        placeSelectedAnimal();
         render();
         return;
       }
-      if (item.item.type === "clear") {
-        eraseSelectedCell();
-        return;
-      }
-      state.selectedAnimalIndex = item.item.index;
-      state.status = currentTheme().selectedText(state.symbols[item.item.index]);
-      placeSelectedAnimal();
-      render();
-      return;
     }
-  }
 
-  for (let row = 0; row < state.gridSize; row += 1) {
-    for (let col = 0; col < state.gridSize; col += 1) {
-      if (pointInRect(x, y, state.cellRects[row][col])) {
-        selectCell(row, col);
-        return;
+    for (let row = 0; row < state.gridSize; row += 1) {
+      for (let col = 0; col < state.gridSize; col += 1) {
+        if (pointInRect(x, y, state.cellRects[row][col])) {
+          selectCell(row, col);
+          return;
+        }
       }
     }
-  }
-});
+  });
+}
 
 window.addEventListener("keydown", (event) => {
   if (event.key === "f" || event.key === "F") {
@@ -822,28 +913,50 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
-document.getElementById("new-game-btn").addEventListener("click", () => {
+document.getElementById("new-game-btn")?.addEventListener("click", () => {
   setDifficulty(state.gridSize);
 });
 
-document.getElementById("hint-btn").addEventListener("click", () => {
+document.getElementById("hint-btn")?.addEventListener("click", () => {
   giveHint();
 });
 
-document.getElementById("erase-btn").addEventListener("click", () => {
+document.getElementById("erase-btn")?.addEventListener("click", () => {
   eraseSelectedCell();
+});
+
+document.getElementById("settings-open-btn")?.addEventListener("click", () => {
+  setSettingsOpen(true);
+});
+
+document.getElementById("settings-close-btn")?.addEventListener("click", () => {
+  setSettingsOpen(false);
+});
+
+document.querySelectorAll("[data-close-settings='true']").forEach((node) => {
+  node.addEventListener("click", () => {
+    setSettingsOpen(false);
+  });
 });
 
 document.querySelectorAll(".mode-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     setDifficulty(btn.dataset.size);
+    setSettingsOpen(false);
   });
 });
 
 document.querySelectorAll(".theme-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     setTheme(btn.dataset.theme);
+    setSettingsOpen(false);
   });
+});
+
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    setSettingsOpen(false);
+  }
 });
 
 function gameStateSnapshot() {
@@ -880,15 +993,30 @@ window.advanceTime = () => {
   render();
 };
 
-window.addEventListener("resize", render);
-window.addEventListener("fullscreenchange", render);
+window.addEventListener("resize", () => {
+  if (canvas) render();
+});
+window.addEventListener("fullscreenchange", () => {
+  if (canvas) render();
+});
 
 async function initializeGame() {
+  if (!canvas) return;
+  const initial = pageParams();
+  if (initial.theme) {
+    state.theme = initial.theme;
+  }
+  if (initial.size) {
+    state.gridSize = initial.size;
+  }
+  state.symbols = currentTheme().setBySize[state.gridSize];
   syncThemeButtons();
+  syncDifficultyButtons();
+  syncPageCopy();
   if (document.fonts?.ready) {
     await document.fonts.ready;
   }
-  setDifficulty(3);
+  setDifficulty(state.gridSize);
 }
 
 initializeGame();

@@ -12,46 +12,137 @@
     />
     <link rel="stylesheet" href="./styles.css" />
   </head>
-  <body>
-    <main class="app-shell">
-      <section class="hero-card">
-        <div class="title-wrap">
+  <body class="home-page">
+    <main class="home-shell">
+      <section class="mobile-home" aria-label="开始设置">
+        <header class="home-header">
           <p class="eyebrow">Kid Sudoku</p>
           <h1>动物数独乐园</h1>
-          <p class="subtitle">把可爱的动物放进格子里，让每一行和每一列都不重复。</p>
-        </div>
+          <p class="subtitle">挑好主题和难度，马上进入更专注的游戏页面。</p>
+        </header>
 
-        <div class="toolbar">
-          <div class="difficulty-group" aria-label="选择难度">
-            <button class="mode-btn active" data-size="3">3x3</button>
-            <button class="mode-btn" data-size="4">4x4</button>
-            <button class="mode-btn" data-size="5">5x5</button>
+        <section class="home-setup-panel">
+          <div class="setup-section">
+            <div class="setup-title-row">
+              <p class="setup-label">难度</p>
+              <span class="setup-note">从简单开始更轻松</span>
+            </div>
+            <div class="picker-grid size-grid" id="home-size-picker">
+              <button class="picker-chip active" data-size="3" type="button">
+                <strong>3x3</strong>
+                <span>热身</span>
+              </button>
+              <button class="picker-chip" data-size="4" type="button">
+                <strong>4x4</strong>
+                <span>进阶</span>
+              </button>
+              <button class="picker-chip" data-size="5" type="button">
+                <strong>5x5</strong>
+                <span>挑战</span>
+              </button>
+            </div>
           </div>
 
-          <div class="theme-group" aria-label="选择主题">
-            <button class="theme-btn active" data-theme="animals">动物主题</button>
-            <button class="theme-btn" data-theme="cars">汽车主题</button>
+          <div class="setup-section">
+            <div class="setup-title-row">
+              <p class="setup-label">主题</p>
+              <span class="setup-note">选你更喜欢的一套图标</span>
+            </div>
+            <div class="picker-grid theme-grid" id="home-theme-picker">
+              <button class="picker-chip active theme-card" data-theme="animals" type="button">
+                <strong>动物主题</strong>
+                <span>🐶 🐱 🐰</span>
+              </button>
+              <button class="picker-chip theme-card" data-theme="cars" type="button">
+                <strong>汽车主题</strong>
+                <span>🚗 🚙 🚕</span>
+              </button>
+            </div>
           </div>
 
-          <div class="action-group">
-            <button id="new-game-btn" class="action-btn primary">新题目</button>
-            <button id="hint-btn" class="action-btn">提示一下</button>
-            <button id="erase-btn" class="action-btn">清空格子</button>
+          <div class="launch-card" id="home-preview" aria-live="polite">
+            <div class="launch-copy">
+              <p class="preview-kicker">即将开始</p>
+              <h2>3x3 动物主题</h2>
+              <p>轻松热身，先用小动物熟悉玩法。</p>
+            </div>
+            <a id="start-game-link" class="start-link home-start-link" href="./game.html?size=3&theme=animals">
+              开始游戏
+            </a>
           </div>
-        </div>
-
-        <div class="canvas-wrap">
-          <canvas id="game-canvas" width="900" height="680" aria-label="动物数独游戏画布"></canvas>
-        </div>
-
-        <div class="legend">
-          <div class="legend-pill"><span>点击格子</span> 选位置</div>
-          <div class="legend-pill"><span>点击动物</span> 填答案</div>
-          <div class="legend-pill"><span>按 F</span> 全屏玩</div>
-        </div>
+        </section>
       </section>
     </main>
 
-    <script src="./app.js"></script>
+    <script>
+      const previewCopy = {
+        animals: {
+          3: {
+            title: "3x3 动物主题",
+            text: "轻松热身，先用小动物熟悉玩法。",
+          },
+          4: {
+            title: "4x4 动物主题",
+            text: "难度升级，开始认真安排每只动物的位置。",
+          },
+          5: {
+            title: "5x5 动物主题",
+            text: "挑战更大的棋盘，训练观察力和耐心。",
+          },
+        },
+        cars: {
+          3: {
+            title: "3x3 汽车主题",
+            text: "用小汽车热热身，进入节奏很快。",
+          },
+          4: {
+            title: "4x4 汽车主题",
+            text: "每一行每一列都要把不同车型安排好。",
+          },
+          5: {
+            title: "5x5 汽车主题",
+            text: "适合想认真挑战的大棋盘模式。",
+          },
+        },
+      };
+
+      const selection = {
+        size: "3",
+        theme: "animals",
+      };
+
+      const startLink = document.getElementById("start-game-link");
+      const preview = document.getElementById("home-preview");
+
+      function syncHome() {
+        document.querySelectorAll("[data-size]").forEach((button) => {
+          button.classList.toggle("active", button.dataset.size === selection.size);
+        });
+        document.querySelectorAll("[data-theme]").forEach((button) => {
+          button.classList.toggle("active", button.dataset.theme === selection.theme);
+        });
+
+        const copy = previewCopy[selection.theme][selection.size];
+        preview.querySelector("h2").textContent = copy.title;
+        preview.querySelector("p:last-child").textContent = copy.text;
+        startLink.href = `./game.html?size=${selection.size}&theme=${selection.theme}`;
+      }
+
+      document.getElementById("home-size-picker").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-size]");
+        if (!button) return;
+        selection.size = button.dataset.size;
+        syncHome();
+      });
+
+      document.getElementById("home-theme-picker").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-theme]");
+        if (!button) return;
+        selection.theme = button.dataset.theme;
+        syncHome();
+      });
+
+      syncHome();
+    </script>
   </body>
 </html>
