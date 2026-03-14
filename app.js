@@ -90,6 +90,14 @@ const state = {
   cellRects: [],
   uiRects: {},
   lastHint: null,
+  drag: {
+    active: false,
+    index: null,
+    x: 0,
+    y: 0,
+    overCell: null,
+    suppressClick: false,
+  },
   layout: {
     width: 900,
     height: 680,
@@ -137,6 +145,14 @@ function syncUrlState() {
 
 function setSettingsOpen(open) {
   const modal = document.getElementById("settings-modal");
+  if (!modal) return;
+  modal.classList.toggle("open", open);
+  modal.setAttribute("aria-hidden", open ? "false" : "true");
+  document.body.classList.toggle("modal-open", open);
+}
+
+function setSuccessOpen(open) {
+  const modal = document.getElementById("success-modal");
   if (!modal) return;
   modal.classList.toggle("open", open);
   modal.setAttribute("aria-hidden", open ? "false" : "true");
@@ -326,16 +342,19 @@ function checkBoard() {
     }
   }
 
-  state.invalidCells = invalid;
   const completed = state.puzzle.every((row) => row.every((cell) => cell.value !== null));
   state.solved = completed && invalid.size === 0;
   if (state.solved) {
-    state.status = currentTheme().successText;
+    state.invalidCells = new Set();
+    state.status = "太棒啦，挑战成功！";
     state.mode = "won";
-  } else if (invalid.size > 0) {
-    state.status = currentTheme().invalidText;
+    setSuccessOpen(true);
+  } else if (completed) {
+    state.invalidCells = invalid;
+    state.status = "还有格子填得不对，再检查一下";
     state.mode = "playing";
   } else {
+    state.invalidCells = new Set();
     state.status = currentTheme().continueText;
     state.mode = "playing";
   }
@@ -387,6 +406,64 @@ function selectCell(row, col) {
   render();
 }
 
+function cellForPoint(x, y) {
+  for (let row = 0; row < state.gridSize; row += 1) {
+    for (let col = 0; col < state.gridSize; col += 1) {
+      if (pointInRect(x, y, state.cellRects[row][col])) {
+        return { row, col };
+      }
+    }
+  }
+  return null;
+}
+
+function paletteItemForPoint(x, y) {
+  for (const item of state.paletteRects) {
+    if (pointInRect(x, y, item)) {
+      return item;
+    }
+  }
+  return null;
+}
+
+function toggleOrPlaceAtCell(row, col, animalIndex = state.selectedAnimalIndex) {
+  const cell = state.puzzle[row][col];
+  state.selectedCell = { row, col };
+  if (cell.fixed) {
+    state.status = currentTheme().fixedText;
+    render();
+    return false;
+  }
+  if (animalIndex === null) {
+    selectCell(row, col);
+    return false;
+  }
+
+  const allowed = getAvailableValuesForCell(row, col);
+  if (!allowed.has(animalIndex)) {
+    state.selectedAnimalIndex = animalIndex;
+    state.status = "这个图标不能放在这里";
+    render();
+    return false;
+  }
+
+  if (cell.value === animalIndex) {
+    cell.value = null;
+    state.selectedAnimalIndex = null;
+    state.invalidCells.delete(`${row}-${col}`);
+    state.status = currentTheme().clearedText;
+  } else {
+    cell.value = animalIndex;
+    state.selectedAnimalIndex = animalIndex;
+    state.status = `${state.symbols[animalIndex]} 放好了`;
+  }
+
+  state.lastHint = null;
+  checkBoard();
+  render();
+  return true;
+}
+
 function placeSelectedAnimal() {
   if (!state.selectedCell || state.selectedAnimalIndex === null) return;
   const { row, col } = state.selectedCell;
@@ -417,19 +494,16 @@ function getPaletteOptions() {
     !state.puzzle[state.selectedCell.row][state.selectedCell.col].fixed &&
     state.puzzle[state.selectedCell.row][state.selectedCell.col].value !== null;
 
-  const allowed =
-    state.selectedCell &&
-    !state.puzzle[state.selectedCell.row][state.selectedCell.col].fixed
-      ? getAvailableValuesForCell(state.selectedCell.row, state.selectedCell.col)
-      : null;
-
   return [
     ...state.symbols.map((animal, index) => ({
       type: "animal",
       animal,
       index,
-      enabled: allowed ? allowed.has(index) : false,
-      active: state.selectedAnimalIndex === index,
+      enabled: true,
+      active:
+        !!state.selectedCell &&
+        !state.puzzle[state.selectedCell.row][state.selectedCell.col].fixed &&
+        state.puzzle[state.selectedCell.row][state.selectedCell.col].value === index,
     })),
     {
       type: "clear",
@@ -656,7 +730,7 @@ function renderPalette(panelX, panelY, panelWidth, panelHeight, compact) {
   ctx.font = compact ? `600 13px ${UI_FONT}` : `600 18px ${UI_FONT}`;
   ctx.fillStyle = "#8e7194";
   const paletteHint = state.selectedCell
-    ? currentTheme().filteredText
+    ? currentTheme().selectFirstText.replace("先点一个格子，再来选", "点托盘图标就能填进这个格子")
     : currentTheme().selectFirstText;
   drawWrappedText(
     paletteHint,
@@ -767,6 +841,34 @@ function renderPalette(panelX, panelY, panelWidth, panelHeight, compact) {
   ctx.fillText(`进度 ${progress}/${total}`, panelX + panelWidth / 2 - (compact ? 24 : 28), progressY + (compact ? 15 : 19));
 }
 
+function renderDragPreview() {
+  if (!state.drag.active || state.drag.index === null) return;
+
+  if (state.drag.overCell) {
+    const { row, col } = state.drag.overCell;
+    const rect = state.cellRects[row]?.[col];
+    if (rect) {
+      drawRoundedRect(
+        rect.x + 3,
+        rect.y + 3,
+        rect.width - 6,
+        rect.height - 6,
+        state.layout.compact ? 12 : 18,
+        "rgba(110,197,255,0.14)",
+        "#6ec5ff"
+      );
+    }
+  }
+
+  ctx.save();
+  ctx.globalAlpha = 0.92;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `${state.layout.compact ? 36 : 48}px ${EMOJI_FONT}`;
+  ctx.fillText(state.symbols[state.drag.index], state.drag.x, state.drag.y);
+  ctx.restore();
+}
+
 function render() {
   resizeCanvas();
   renderBackground();
@@ -783,6 +885,7 @@ function render() {
 
     renderBoard(boardX, boardY, boardSize, true);
     renderPalette(panelX, panelY, panelWidth, panelHeight, true);
+    renderDragPreview();
     return;
   }
 
@@ -825,6 +928,7 @@ function render() {
   const boardY = 170;
   renderBoard(boardX, boardY, boardSize, false);
   renderPalette(540, 166, 260, 384, false);
+  renderDragPreview();
 }
 
 function pointInRect(x, y, rect) {
@@ -843,35 +947,95 @@ function getCanvasPoint(event) {
 
 if (canvas) {
   canvas.addEventListener("click", (event) => {
+    if (state.drag.suppressClick) {
+      state.drag.suppressClick = false;
+      return;
+    }
     const { x, y } = getCanvasPoint(event);
-
-    for (const item of state.paletteRects) {
-      if (pointInRect(x, y, item)) {
-        if (!item.item.enabled) {
-          state.status = state.selectedCell ? currentTheme().impossibleText : currentTheme().selectFirstText;
-          render();
-          return;
-        }
-        if (item.item.type === "clear") {
+    const paletteItem = paletteItemForPoint(x, y);
+    if (paletteItem) {
+      if (paletteItem.item.type === "clear") {
+        if (state.selectedCell) {
           eraseSelectedCell();
-          return;
+        } else {
+          state.selectedAnimalIndex = null;
+          state.status = currentTheme().seatText;
+          render();
         }
-        state.selectedAnimalIndex = item.item.index;
-        state.status = currentTheme().selectedText(state.symbols[item.item.index]);
-        placeSelectedAnimal();
-        render();
         return;
       }
+
+      if (state.selectedCell) {
+        toggleOrPlaceAtCell(
+          state.selectedCell.row,
+          state.selectedCell.col,
+          paletteItem.item.index
+        );
+        return;
+      }
+
+      state.status = currentTheme().selectFirstText;
+      render();
+      return;
     }
 
-    for (let row = 0; row < state.gridSize; row += 1) {
-      for (let col = 0; col < state.gridSize; col += 1) {
-        if (pointInRect(x, y, state.cellRects[row][col])) {
-          selectCell(row, col);
-          return;
-        }
-      }
+    const hitCell = cellForPoint(x, y);
+    if (hitCell) {
+      selectCell(hitCell.row, hitCell.col);
     }
+  });
+
+  canvas.addEventListener("pointerdown", (event) => {
+    const { x, y } = getCanvasPoint(event);
+    const paletteItem = paletteItemForPoint(x, y);
+    if (!paletteItem || paletteItem.item.type !== "animal" || !paletteItem.item.enabled) {
+      return;
+    }
+
+    state.drag.active = true;
+    state.drag.index = paletteItem.item.index;
+    state.drag.x = x;
+    state.drag.y = y;
+    state.drag.overCell = null;
+    state.status = currentTheme().selectedText(state.symbols[paletteItem.item.index]);
+    canvas.setPointerCapture?.(event.pointerId);
+    render();
+  });
+
+  canvas.addEventListener("pointermove", (event) => {
+    if (!state.drag.active) return;
+    const { x, y } = getCanvasPoint(event);
+    state.drag.x = x;
+    state.drag.y = y;
+    state.drag.overCell = cellForPoint(x, y);
+    render();
+  });
+
+  canvas.addEventListener("pointerup", (event) => {
+    if (!state.drag.active) return;
+    const { x, y } = getCanvasPoint(event);
+    const hitCell = cellForPoint(x, y);
+    const dragIndex = state.drag.index;
+    state.drag.active = false;
+    state.drag.index = null;
+    state.drag.overCell = null;
+    canvas.releasePointerCapture?.(event.pointerId);
+
+    if (hitCell && dragIndex !== null) {
+      state.drag.suppressClick = true;
+      toggleOrPlaceAtCell(hitCell.row, hitCell.col, dragIndex);
+      return;
+    }
+
+    render();
+  });
+
+  canvas.addEventListener("pointercancel", () => {
+    if (!state.drag.active) return;
+    state.drag.active = false;
+    state.drag.index = null;
+    state.drag.overCell = null;
+    render();
   });
 }
 
@@ -895,15 +1059,14 @@ window.addEventListener("keydown", (event) => {
     state.selectedAnimalIndex = numeric - 1;
     state.status = currentTheme().keyboardText(state.symbols[state.selectedAnimalIndex]);
     if (state.selectedCell) {
-      const options = getAvailableValuesForCell(state.selectedCell.row, state.selectedCell.col);
-      if (!options.has(state.selectedAnimalIndex)) {
-        state.status = currentTheme().impossibleText;
-        render();
-        return;
-      }
-      placeSelectedAnimal();
+      toggleOrPlaceAtCell(
+        state.selectedCell.row,
+        state.selectedCell.col,
+        state.selectedAnimalIndex
+      );
       return;
     }
+    state.status = currentTheme().selectFirstText;
     render();
     return;
   }
@@ -931,6 +1094,11 @@ document.getElementById("settings-open-btn")?.addEventListener("click", () => {
 
 document.getElementById("settings-close-btn")?.addEventListener("click", () => {
   setSettingsOpen(false);
+});
+
+document.getElementById("next-level-btn")?.addEventListener("click", () => {
+  setSuccessOpen(false);
+  setDifficulty(state.gridSize);
 });
 
 document.querySelectorAll("[data-close-settings='true']").forEach((node) => {
