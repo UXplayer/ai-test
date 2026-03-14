@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>动物数独乐园</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="hero-card">
+        <div class="title-wrap">
+          <p class="eyebrow">Kid Sudoku</p>
+          <h1>动物数独乐园</h1>
+          <p class="subtitle">把可爱的动物放进格子里，让每一行和每一列都不重复。</p>
+        </div>
+
+        <div class="toolbar">
+          <div class="difficulty-group" aria-label="选择难度">
+            <button class="mode-btn active" data-size="3">3x3</button>
+            <button class="mode-btn" data-size="4">4x4</button>
+            <button class="mode-btn" data-size="5">5x5</button>
+          </div>
+
+          <div class="theme-group" aria-label="选择主题">
+            <button class="theme-btn active" data-theme="animals">动物主题</button>
+            <button class="theme-btn" data-theme="cars">汽车主题</button>
+          </div>
+
+          <div class="action-group">
+            <button id="new-game-btn" class="action-btn primary">新题目</button>
+            <button id="hint-btn" class="action-btn">提示一下</button>
+            <button id="erase-btn" class="action-btn">清空格子</button>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="game-canvas" width="900" height="680" aria-label="动物数独游戏画布"></canvas>
+        </div>
+
+        <div class="legend">
+          <div class="legend-pill"><span>点击格子</span> 选位置</div>
+          <div class="legend-pill"><span>点击动物</span> 填答案</div>
+          <div class="legend-pill"><span>按 F</span> 全屏玩</div>
+        </div>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "aigames",
+  "version": "1.0.0",
+  "description": "Kid-friendly animal sudoku web game",
+  "main": "app.js",
+  "scripts": {
+    "start": "python3 -m http.server 4173",
+    "test:e2e": "node \"$HOME/.codex/skills/develop-web-game/scripts/web_game_playwright_client.js\" --url \"file:///Users/nople/Documents/Develop/aiGames/index.html\" --actions-file \"$HOME/.codex/skills/develop-web-game/references/action_payloads.json\" --iterations 1 --pause-ms 250"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "playwright": "^1.58.2"
+  }
+}
